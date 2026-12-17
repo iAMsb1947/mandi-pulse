@@ -1,0 +1,40 @@
+name: Refresh and publish Mandi Pulse
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '11,41 * * * *'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: mandi-pulse-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Validate and update market data
+        env:
+          MANDI_API_KEY: ${{ secrets.MANDI_API_KEY }}
+          PREVIOUS_DATA_URL: https://iamsb1947.github.io/mandi-pulse/data.json
+        run: |
+          node --check site/app.js
+          python3 scripts/update.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
